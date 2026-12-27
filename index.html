@@ -508,10 +508,11 @@ if(window.firebase && firebaseConfig.databaseURL.startsWith("https://")){
 #pad{position:absolute;inset:0;z-index:2;pointer-events:none}
 .grp{position:absolute;pointer-events:auto;touch-action:none;user-select:none;-webkit-user-select:none}
 .keys{display:grid;gap:6px;grid-template-columns:repeat(3,54px);grid-auto-rows:54px}
+.keys button{padding:0;font-size:inherit}
 .keys button,.stick{background:rgba(0,30,10,.55);color:var(--accent);border:2px solid var(--accent);border-radius:50%;font-weight:bold;touch-action:none}
 .keys button:active{background:var(--accent);color:#000}
-.stick{width:130px;height:130px;position:relative}
-.stick i{position:absolute;left:38px;top:38px;width:50px;height:50px;border-radius:50%;background:var(--accent);opacity:.8}
+.stick{width:130px;height:130px}
+.stick i{position:absolute;left:31%;top:31%;width:38%;height:38%;border-radius:50%;background:var(--accent);opacity:.8}
 .editing .grp{outline:2px dashed #fff}
 .editing .grp *{pointer-events:none}
 #saving{flex-direction:column;align-items:center;justify-content:center;background:#000;color:var(--accent);gap:20px;z-index:8}
@@ -521,7 +522,7 @@ if(window.firebase && firebaseConfig.databaseURL.startsWith("https://")){
 let game = null, frame = null, shimData = {}, gameFps = null, shellFps = 0, clip = 0, pingTimer;
 const show_ = {fps:false, ping:false};
 function store(k, v){ try{ if(v === undefined) return JSON.parse(localStorage.getItem(k)); localStorage.setItem(k, JSON.stringify(v)); }catch(e){ return null; } }
-function toast(t){ const b = $("toast"); b.textContent = t; b.style.display = "block"; clearTimeout(b.t); b.t = setTimeout(() => b.style.display = "none", 3500); }
+function toast(t){ if(!$("chatBox").classList.contains("on")) return; const b = $("toast"); b.textContent = t; b.style.display = "block"; clearTimeout(b.t); b.t = setTimeout(() => b.style.display = "none", 3500); }
 const toGame = m => { if(frame && frame.contentWindow) frame.contentWindow.postMessage(Object.assign({dk:1}, m), "*"); };
 const isCode = () => game && game.type === "html";
 let cap = Math.min(60, Math.max(1, +store("dkCap") || 60));
@@ -559,6 +560,11 @@ function bridge(saved, fpsCap){
     const m = e.data;
     if(e.source !== parent || !m || !m.dk) return;
     if(m.cap) fpsCap = m.cap;
+    if(m.mouse){
+      const o = m.mouse, el = document.querySelector("canvas") || document.body;
+      el.dispatchEvent(new MouseEvent(o.type, {bubbles:true, cancelable:true, button:o.button || 0,
+        clientX:innerWidth/2, clientY:innerHeight/2, movementX:o.dx || 0, movementY:o.dy || 0}));
+    }
     if(m.key){
       const ev = new KeyboardEvent(m.down ? "keydown" : "keyup", {key:m.key, code:m.code, bubbles:true, cancelable:true});
       Object.defineProperty(ev, "keyCode", {get:() => m.num});
@@ -617,13 +623,13 @@ function playClips(g){
     const c = clips[clip % clips.length]; busy = false;
     v.src = c.url;
     v.onloadedmetadata = () => { v.currentTime = c.start || 0; };
-    v.play().catch(() => toast("Video chalane ke liye screen par tap karo"));
+    v.play().catch(e => { if(e.name === "NotAllowedError"){ v.muted = true; v.play().catch(() => {}); } });
   };
   const next = () => { if(busy) return; busy = true; clip++; load(); };
   v.ontimeupdate = () => { const c = clips[clip % clips.length]; if(c.end > 0 && v.currentTime >= c.end) next(); };
   v.onended = next;
   v.onerror = () => toast("Ye video load nahi hua");
-  v.onclick = () => v.paused ? v.play() : v.pause();
+  v.onclick = () => { if(v.muted){ v.muted = false; return; } if(v.paused) v.play().catch(() => {}); else v.pause(); };
   $("frameBox").replaceChildren(v); load();
 }
 function stopGame(){
@@ -654,8 +660,11 @@ function startPing(){
 /* ---------- on-screen controllers ---------- */
 const K = {up:["ArrowUp","ArrowUp",38], down:["ArrowDown","ArrowDown",40], left:["ArrowLeft","ArrowLeft",37], right:["ArrowRight","ArrowRight",39],
   w:["w","KeyW",87], a:["a","KeyA",65], s:["s","KeyS",83], d:["d","KeyD",68], space:[" ","Space",32], enter:["Enter","Enter",13],
-  shift:["Shift","ShiftLeft",16], r:["r","KeyR",82], z:["z","KeyZ",90], x:["x","KeyX",88], c:["c","KeyC",67], v:["v","KeyV",86]};
-function press(name, down){ const k = K[name]; toGame({key:k[0], code:k[1], num:k[2], down}); }
+  shift:["Shift","ShiftLeft",16], ctrl:["Control","ControlLeft",17], esc:["Escape","Escape",27], tab:["Tab","Tab",9],
+  e:["e","KeyE",69], f:["f","KeyF",70], q:["q","KeyQ",81], g:["g","KeyG",71], n1:["1","Digit1",49], n2:["2","Digit2",50], n3:["3","Digit3",51], m:["m","KeyM",77], r:["r","KeyR",82], z:["z","KeyZ",90], x:["x","KeyX",88], c:["c","KeyC",67], v:["v","KeyV",86]};
+function press(name, down){
+  if(name === "lmb" || name === "rmb") return toGame({mouse:{type:down ? "mousedown" : "mouseup", button:name === "lmb" ? 0 : 2}});
+  const k = K[name]; toGame({key:k[0], code:k[1], num:k[2], down}); }
 /* har key: [label, key, column, row] */
 const AB = [["A","space",2,1],["B","enter",1,2]];
 const PADS = {
@@ -664,22 +673,43 @@ const PADS = {
   "3. Racing": [{keys:[["◀","left",1,1],["▶","right",2,1]]}, {keys:[["GAS","up",2,1],["BRK","down",1,2]]}],
   "4. WASD": [{keys:[["W","w",2,1],["A","a",1,2],["S","s",2,2],["D","d",3,2]]}, {keys:[["JUMP","space",2,1],["RUN","shift",1,2]]}],
   "5. Arcade": [{keys:[["◀","left",1,1],["▶","right",2,1]]}, {keys:[["Z","z",1,2],["X","x",2,1],["C","c",3,1],["V","v",3,2]]}],
-  "6. Shooter": [{stick:["w","s","a","d"]}, {keys:[["FIRE","space",2,1],["R","r",1,2],["RUN","shift",2,2]]}]
+  "6. Shooter": [{stick:["w","s","a","d"]}, {keys:[["FIRE","space",2,1],["R","r",1,2],["RUN","shift",2,2]]}],
+  "7. PC Gamepad": [
+    {size:38, at:[0,.97], keys:[["Q","q",1,1],["W","w",2,1],["E","e",3,1],["A","a",1,2],["S","s",2,2],["D","d",3,2],["SHF","shift",1,3],["CTL","ctrl",2,3],["F","f",3,3]]},
+    {size:44, at:[1,.97], keys:[["LMB","lmb",1,1],["RMB","rmb",2,1],["R","r",1,2],["JMP","space",2,2]]},
+    {size:34, at:[.5,.11], keys:[["ESC","esc",1,1],["TAB","tab",2,1],["1","n1",3,1],["2","n2",4,1],["3","n3",5,1],["M","m",6,1]]}
+  ],
+  "8. RTX Gamepad": [
+    {stick:["w","s","a","d"], size:108, at:[.02,.98]},
+    {stick:"mouse", size:108, at:[.98,.98]},
+    {size:36, at:[.02,.56], land:[.22,.95], keys:[["▲","up",2,1],["◀","left",1,2],["▶","right",3,2],["▼","down",2,3]]},
+    {size:38, at:[.98,.56], land:[.78,.95], keys:[["Y","f",2,1],["X","r",1,2],["B","ctrl",3,2],["A","space",2,3]]},
+    {size:42, at:[0,.14], land:[0,.2], keys:[["LT","rmb",1,1],["LB","q",2,1],["L3","shift",1,2]]},
+    {size:42, at:[1,.14], land:[1,.25], keys:[["RB","e",1,1],["RT","lmb",2,1],["R3","g",2,2]]},
+    {size:36, at:[.5,.24], keys:[["SEL","tab",1,1],["START","esc",2,1]]}
+  ],
+  "9. Mini": [
+    {stick:["w","s","a","d"], size:100, at:[0,.97]},
+    {size:48, at:[1,.97], keys:[["🔫","lmb",2,1],["⤒","space",1,2]]}
+  ]
 };
 let padName = null, editing = false;
 function setPad(name){
   Object.keys(K).forEach(k => padName && press(k, false));
-  padName = name; $("pad").innerHTML = ""; editing = false; $("pad").classList.remove("editing");
+  padName = name; $("pad").innerHTML = ""; editing = false;
+  [...$("padList").children].forEach(b => { if(b.textContent.includes("Position lock")) b.textContent = "✋ Controller move karo"; }); $("pad").classList.remove("editing");
   if(!name) return;
   if(!isCode()) toast("Note: ye controller sirf HTML code wale games me kaam karta hai. URL/video game me nahi.");
   const saved = store("dkPad" + name) || [];
   PADS[name].forEach((def, i) => {
     const g = document.createElement("div"); g.className = "grp";
-    if(def.stick) makeStick(g, def.stick);
+    if(def.stick){ makeStick(g, def.stick); if(def.size) g.style.width = g.style.height = def.size + "px"; }
     else {
       g.classList.add("keys");
       const cols = Math.max(...def.keys.map(k => k[2]));
-      g.style.gridTemplateColumns = "repeat(" + cols + ",54px)";
+      const n = def.size || 54;
+      g.style.gridTemplateColumns = "repeat(" + cols + "," + n + "px)"; g.style.gridAutoRows = n + "px";
+      if(n < 54){ g.style.gap = "4px"; g.style.fontSize = "11px"; }
       def.keys.forEach(([label, key, col, row]) => {
         const b = document.createElement("button"); b.textContent = label; b.style.gridArea = row + " / " + col;
         b.onpointerdown = e => { e.preventDefault(); b.setPointerCapture(e.pointerId); press(key, true); };
@@ -689,7 +719,8 @@ function setPad(name){
     }
     $("pad").appendChild(g);
     const W = $("pad").clientWidth, H = $("pad").clientHeight;
-    const pos = saved[i] || [i ? (W - g.offsetWidth - 14) / W : 14 / W, (H - g.offsetHeight - 50) / H];
+    const at = (W > H && def.land) || def.at || [i ? 1 : 0, .93];
+    const pos = saved[i] || [(8 + at[0] * (W - g.offsetWidth - 16)) / W, at[1] * (H - g.offsetHeight) / H];
     g.style.left = Math.max(0, Math.min(pos[0]*W, W - g.offsetWidth)) + "px";
     g.style.top = Math.max(0, Math.min(pos[1]*H, H - g.offsetHeight)) + "px";
     drag(g, i);
@@ -698,12 +729,18 @@ function setPad(name){
 function makeStick(g, dirs){
   g.classList.add("stick"); const knob = document.createElement("i"); g.appendChild(knob);
   const held = [false,false,false,false];
-  const apply = (x, y) => [y < -.4, y > .4, x < -.4, x > .4].forEach((on, i) => { if(on !== held[i]){ held[i] = on; press(dirs[i], on); } });
+  let mx = 0, my = 0, loop = null;
+  const look = (x, y) => {
+    mx = x; my = y;
+    if((x || y) && !loop) loop = setInterval(() => { if(!g.isConnected){ clearInterval(loop); loop = null; return; } toGame({mouse:{type:"mousemove", dx:Math.round(mx*14), dy:Math.round(my*14)}}); }, 30);
+    if(!x && !y){ clearInterval(loop); loop = null; }
+  };
+  const apply = dirs === "mouse" ? look : (x, y) => [y < -.4, y > .4, x < -.4, x > .4].forEach((on, i) => { if(on !== held[i]){ held[i] = on; press(dirs[i], on); } });
   const move = e => {
     const r = g.getBoundingClientRect();
     let x = (e.clientX - r.left - r.width/2) / (r.width/2), y = (e.clientY - r.top - r.height/2) / (r.height/2);
     const len = Math.hypot(x, y); if(len > 1){ x /= len; y /= len; }
-    knob.style.transform = "translate(" + x*40 + "px," + y*40 + "px)"; apply(x, y);
+    knob.style.transform = "translate(" + x*r.width*.3 + "px," + y*r.width*.3 + "px)"; apply(x, y);
   };
   const end = () => { g.onpointermove = null; knob.style.transform = ""; apply(0, 0); };
   g.addEventListener("pointerdown", e => { if(editing) return; g.setPointerCapture(e.pointerId); g.onpointermove = move; move(e); });
@@ -730,7 +767,7 @@ function drag(g, i){
     else if(!padName) toast("Pehle koi controller chuno");
     else {
       editing = !editing; $("pad").classList.toggle("editing", editing); $("ctl").classList.remove("on");
-      toast(editing ? "Drag karke set karo. Lock karne ke liye ☰ me dobara yahi button dabao." : "Position save ho gayi");
+      b.textContent = editing ? "✅ Position lock karo" : "✋ Controller move karo";
     }
   };
   $("padList").appendChild(b);
