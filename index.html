@@ -1,0 +1,809 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>DK COSTOM ROM</title>
+<style>
+*{box-sizing:border-box;margin:0;padding:0;-webkit-tap-highlight-color:transparent}
+:root{--accent:#0067c0}
+html,body{height:100%;overflow:hidden;font-family:"Segoe UI",system-ui,sans-serif;background:#000}
+.screen{position:fixed;inset:0;display:none;animation:fade .45s ease}
+.screen.on{display:flex}
+@keyframes fade{from{opacity:0;transform:scale(1.03)}to{opacity:1;transform:none}}
+button,input{font:inherit}
+button{cursor:pointer;border:0}
+
+/* LOBBY (terminal) */
+#lobby{flex-direction:column;background:#000;color:#3dff7a;font-family:Consolas,Menlo,monospace;padding:18px;font-size:13px}
+#lobby::after{content:"";position:absolute;inset:0;pointer-events:none;background:repeating-linear-gradient(transparent 0 3px,rgba(0,0,0,.25) 3px 4px)}
+#term{flex:1;overflow:auto;white-space:pre-wrap;line-height:1.6}
+.cursor{display:inline-block;width:8px;height:15px;background:#3dff7a;animation:blink .8s steps(1) infinite;vertical-align:middle}
+@keyframes blink{50%{opacity:0}}
+#enterBtn{position:relative;z-index:2;align-self:center;margin:14px;padding:13px 52px;background:transparent;color:#3dff7a;border:2px solid #3dff7a;border-radius:6px;font-weight:bold;letter-spacing:4px;visibility:hidden;animation:glow 1.3s infinite alternate}
+@keyframes glow{to{box-shadow:0 0 22px #3dff7a}}
+
+/* shared wallpaper */
+.wall{background:radial-gradient(circle at 25% 30%,#7fc4ff,transparent 45%),radial-gradient(circle at 75% 70%,#2457d6,transparent 50%),linear-gradient(135deg,#0b2a6b,#1677d9);background-size:cover;background-position:center}
+.glass{background:rgba(243,243,243,.82);backdrop-filter:blur(22px);-webkit-backdrop-filter:blur(22px);border:1px solid rgba(255,255,255,.55);box-shadow:0 14px 45px rgba(0,0,0,.35)}
+
+/* LOGIN */
+#login{align-items:center;justify-content:center}
+.card{width:min(340px,90vw);padding:30px 24px;border-radius:14px;text-align:center;color:#111}
+.avatar{width:84px;height:84px;margin:0 auto 14px;border-radius:50%;background:var(--accent);color:#fff;display:grid;place-items:center;font-size:30px;font-weight:700}
+.card input{width:100%;margin-top:12px;padding:11px 12px;border:1px solid #ccc;border-bottom:2px solid var(--accent);border-radius:6px;background:#fff}
+.btn{background:var(--accent);color:#fff;padding:10px 22px;border-radius:6px}
+.card .btn{width:100%;margin-top:18px}
+#err{color:#c42b1c;font-size:13px;min-height:18px;margin-top:8px}
+.shake{animation:shake .4s}
+@keyframes shake{25%{transform:translateX(-10px)}75%{transform:translateX(10px)}}
+
+/* HOME (desktop) */
+#home{flex-direction:column}
+#desk{flex:1;overflow:auto;padding:14px}
+#icons{display:flex;flex-wrap:wrap;gap:8px}
+.ico{width:88px;padding:8px 4px;text-align:center;color:#fff;background:transparent;border-radius:6px;font-size:12px;text-shadow:0 1px 3px #000;text-decoration:none;overflow-wrap:anywhere}
+.ico:hover,.ico:active{background:rgba(255,255,255,.18)}
+.pic{width:50px;height:50px;margin:0 auto 6px;border-radius:11px;display:grid;place-items:center;font-size:32px;background:rgba(255,255,255,.18);overflow:hidden;text-shadow:none}
+.pic img{width:100%;height:100%;object-fit:cover}
+.gallery{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:10px;margin-top:14px}
+.gallery img{width:100%;border-radius:10px;box-shadow:0 5px 18px rgba(0,0,0,.35)}
+#bar{height:52px;display:flex;align-items:center;justify-content:center;gap:6px;position:relative;border-radius:0}
+.tb{width:42px;height:42px;border-radius:6px;background:transparent;font-size:22px}
+.tb:hover{background:#fff}
+.start{font-size:15px;font-weight:800;color:var(--accent)}
+#tray{position:absolute;right:10px;text-align:right;font-size:11px;color:#111}
+#menu{position:fixed;left:50%;bottom:60px;transform:translateX(-50%);width:min(380px,94vw);border-radius:10px;padding:18px;display:none;z-index:5;color:#111}
+#menu.on{display:block;animation:up .22s ease}
+@keyframes up{from{opacity:0;margin-bottom:-30px}}
+#menu button{display:block;width:100%;text-align:left;padding:11px;border-radius:6px;background:transparent}
+#menu button:hover{background:#fff}
+
+/* GAMES WINDOW */
+#games{flex-direction:column;padding:10px}
+.win{flex:1;display:flex;flex-direction:column;border-radius:10px;overflow:hidden;color:#111}
+.title{display:flex;align-items:center;justify-content:space-between;padding-left:14px;font-size:13px;min-height:40px}
+.title button{width:48px;height:40px;background:transparent}
+.title button:hover{background:#c42b1c;color:#fff}
+.body{flex:1;overflow:auto;padding:14px;background:rgba(255,255,255,.65)}
+#list{display:grid;grid-template-columns:repeat(auto-fill,minmax(96px,1fr));gap:10px}
+.game{padding:14px 6px;background:#fff;border-radius:10px;box-shadow:0 1px 5px rgba(0,0,0,.14);font-size:13px;transition:.2s;overflow-wrap:anywhere}
+.game:hover{transform:translateY(-4px)}
+.game .pic{background:#e8f1fb;width:58px;height:58px}
+.game.off{opacity:.45}
+
+/* LOADING, PLAYER, SERVER OFF */
+#loading,#off{flex-direction:column;align-items:center;justify-content:center;background:#000;color:#fff;gap:22px;text-align:center;padding:20px;z-index:8}
+.spin{width:52px;height:52px;border-radius:50%;border:5px solid #333;border-top-color:var(--accent);animation:rot .8s linear infinite}
+@keyframes rot{to{transform:rotate(360deg)}}
+.track{width:min(280px,80vw);height:4px;background:#333}
+.track i{display:block;height:100%;width:0;background:var(--accent)}
+.track i.go{animation:fill 3s linear forwards}
+@keyframes fill{to{width:100%}}
+#play{flex-direction:column;background:#000}
+#play .title{background:#202020;color:#fff}
+#frameBox{flex:1;display:flex}
+#frameBox iframe{flex:1;border:0;background:#fff;width:100%}
+#newTab{color:#8ecbff;margin-left:auto;margin-right:6px}
+
+/* ===== HACKER / TERMUX THEME ===== */
+:root{--accent:#3dff7a}
+html,body,button,input{font-family:Consolas,"Courier New",monospace}
+#rain{position:fixed;inset:0;width:100%;height:100%;pointer-events:none}
+.wall{background:rgba(0,0,0,.35);background-size:cover;background-position:center;color:var(--accent)}
+.glass,#menu,.card{background:rgba(0,12,4,.9);color:var(--accent);border:1px solid var(--accent);box-shadow:0 0 18px rgba(61,255,122,.3);border-radius:4px}
+.avatar{background:#000;color:var(--accent);border:2px solid var(--accent);border-radius:4px}
+.card input{background:#000;color:var(--accent);border:1px solid var(--accent);border-radius:2px;caret-color:var(--accent)}
+.card input::placeholder{color:#2a9d52}
+.card .btn{background:transparent;color:var(--accent);border:2px solid var(--accent);letter-spacing:3px}
+#err{color:#ff5555}
+.ico{color:var(--accent)}
+.pic,.game .pic{background:#000;border:1px solid var(--accent);border-radius:4px}
+.tb,.start,#tray,#menu button,.title,.title button{color:var(--accent)}
+.tb:hover,#menu button:hover,#menu button:active{background:rgba(61,255,122,.18)}
+.title{border-bottom:1px solid var(--accent)}
+.body{background:rgba(0,0,0,.75)}
+.game{background:#000;color:var(--accent);border:1px solid var(--accent);border-radius:4px}
+.game:hover,.game:active{box-shadow:0 0 16px var(--accent)}
+.prompt{margin-bottom:14px;font-size:13px;line-height:1.6}
+#play .title{background:#000;color:var(--accent)}
+#newTab{color:var(--accent)}
+#loading,#off{background:#000;color:var(--accent)}
+.spin{border-color:#0d3a1c;border-top-color:var(--accent)}
+.track{background:#0d3a1c}
+
+/* ===== telegram style rows ===== */
+#icons{flex-direction:column;flex-wrap:nowrap;gap:10px;max-width:600px;margin:auto}
+.line{display:flex;align-items:center;gap:12px;width:100%;padding:11px 12px;text-align:left;background:rgba(0,12,4,.92);color:var(--accent);border:1px solid var(--accent);border-radius:12px;text-decoration:none;overflow-wrap:anywhere}
+.line:active{background:#0d3a1c}
+.line .pic{margin:0;flex:none;border-radius:50%;font-size:26px}
+.line .txt{flex:1;min-width:0;font-weight:bold;font-size:15px}
+.line small{display:block;font-weight:normal;font-size:12px;opacity:.7;margin-top:3px}
+#historyScreen,#reportScreen{flex-direction:column;padding:10px}
+.entry{border:1px solid var(--accent);border-radius:8px;padding:10px;margin-bottom:8px;background:#000;font-size:13px;line-height:1.6;white-space:pre-wrap;overflow-wrap:anywhere}
+.chips{display:flex;flex-wrap:wrap;gap:6px;margin:8px 0}
+.chips button,.plain{background:#000;color:var(--accent);border:1px solid var(--accent);border-radius:20px;padding:8px 12px;font-size:12px}
+.chips button.sel{background:var(--accent);color:#000}
+#reportScreen select,#reportScreen textarea{width:100%;background:#000;color:var(--accent);border:1px solid var(--accent);border-radius:6px;padding:10px;margin-bottom:8px;font:inherit}
+</style>
+</head>
+<body>
+<canvas id="rain"></canvas>
+
+<section id="lobby" class="screen on">
+  <div id="term"></div>
+  <button id="enterBtn">ENTER ⏎</button>
+</section>
+
+<section id="login" class="screen wall">
+  <form class="card glass" id="form" autocomplete="off">
+    <div class="avatar">DK</div>
+    <h2 class="appName">DK COSTOM ROM</h2>
+    <input id="code" placeholder="Code" autocapitalize="none">
+    <input id="pass" type="password" placeholder="Password">
+    <button class="btn">ACCESS ⏎</button>
+    <div id="err"></div>
+    <p id="hint" style="font-size:13px"></p>
+  </form>
+</section>
+
+<section id="home" class="screen wall">
+  <div id="desk">
+    <div id="icons"></div>
+    <div id="homeImages" class="gallery"></div>
+  </div>
+  <div id="menu" class="glass">
+    <h3 class="appName" style="margin-bottom:10px">DK COSTOM ROM</h3>
+    <button data-act="games">🎮 DK Cloud Games</button>
+    <button data-act="logout">⏻ Sign out</button>
+  </div>
+  <div id="bar" class="glass">
+    <button class="tb start" id="startBtn">DK</button>
+    <button class="tb" data-act="games" title="DK Cloud Games">🎮</button>
+    <div id="tray"></div>
+  </div>
+</section>
+
+<section id="games" class="screen wall">
+  <div class="win glass">
+    <div class="title"><b>root@dk:~/DK_Cloud_Games</b><button data-act="home">✕</button></div>
+    <div class="body">
+      <div class="prompt">root@dk:~# ./dk_cloud_games --list<br>[ OK ] Secure cloud connected<span class="cursor"></span></div>
+      <div id="list"></div>
+      <div id="gameImages" class="gallery"></div>
+    </div>
+  </div>
+</section>
+
+<section id="historyScreen" class="screen wall">
+  <div class="win glass">
+    <div class="title"><b>root@dk:~/history</b><button data-act="home">✕</button></div>
+    <div class="body"><div id="histList"></div><button class="plain" id="clearHist">Clear history</button></div>
+  </div>
+</section>
+
+<section id="reportScreen" class="screen wall">
+  <div class="win glass">
+    <div class="title"><b>root@dk:~/report</b><button data-act="home">✕</button></div>
+    <div class="body">
+      <p>Problem kya hai?</p>
+      <div class="chips" id="chips"></div>
+      <select id="rGame"></select>
+      <textarea id="rText" rows="4" maxlength="1000" placeholder="Yahan likho..."></textarea>
+      <button class="plain" id="sendReport">SEND ⏎</button>
+      <p id="rMsg" style="margin:10px 0"></p>
+      <h4 style="margin-bottom:8px">Meri reports aur admin ke reply</h4>
+      <div id="myReports"></div>
+    </div>
+  </div>
+</section>
+
+<section id="loading" class="screen">
+  <div class="spin"></div>
+  <h3>DK connecting server...</h3>
+  <p id="loadName"></p>
+  <div class="track"><i id="fill"></i></div>
+</section>
+
+<section id="play" class="screen">
+  <div id="frameBox"></div>
+  <div id="hud"><span id="fpsBox" hidden></span><span id="pingBox" hidden></span></div>
+  <div id="pad"></div>
+  <button id="menuBtn" title="Controls">☰</button>
+  <div id="toast"></div>
+  <div id="ctl" class="pop">
+    <b>⚙ CONTROLS</b>
+    <button data-c="exit">⏻ Exit</button>
+    <button data-c="pads">🕹 Input Controller</button>
+    <div id="padList" hidden></div>
+    <button data-c="fps">📊 FPS Show: OFF</button>
+    <button data-c="ping">📶 Ping Show: OFF</button>
+    <label>🎯 FPS Target: <span id="capVal">60</span><input type="range" id="cap" min="1" max="60" value="60"></label>
+    <button data-c="chat">💬 Target Mod (Admin Chat)</button>
+    <button data-c="save">💾 Save Game</button>
+    <button data-c="tab" id="tabBtn">↗ Naye tab me kholo</button>
+    <button data-c="close">✕ Close window</button>
+  </div>
+  <div id="chatBox" class="pop">
+    <b>💬 ADMIN CHAT</b><div id="msgs"></div>
+    <input id="msgIn" maxlength="500" placeholder="Message likho...">
+    <button id="msgSend">SEND ⏎</button><button id="chatClose">✕ Band karo</button>
+  </div>
+</section>
+
+<section id="saving" class="screen"><div class="spin"></div><h3>Saving game...</h3></section>
+
+<section id="privacyScreen" class="screen wall">
+  <div class="win glass">
+    <div class="title"><b>root@dk:~/privacy</b><button data-act="home">✕</button></div>
+    <div class="body"><div id="privText" class="entry"></div><button class="plain" id="privLink">Link kholo ↗</button></div>
+  </div>
+</section>
+
+<section id="off" class="screen">
+  <div style="font-size:60px">🔌</div>
+  <h2>Server OFF hai</h2>
+  <p>Thodi der baad try karein.</p>
+</section>
+
+<script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-app-compat.js"></script>
+<script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-auth-compat.js"></script>
+<script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-database-compat.js"></script>
+
+<script>
+/* ==================================================
+   👇👇  YAHAN APNI FIREBASE CONFIG PASTE KARO  👇👇
+   ================================================== */
+const firebaseConfig = {
+  apiKey: "AIzaSyCAtz7T-_k39ce4ZdSmb-x8pFb-KiOVcbY",
+  authDomain: "dk-company-bf619.firebaseapp.com",
+  databaseURL: "https://dk-company-bf619-default-rtdb.asia-southeast1.firebasedatabase.app/",
+  projectId: "dk-company-bf619",
+  storageBucket: "dk-company-bf619.firebasestorage.app",
+  messagingSenderId: "1033776142517",
+  appId: "1:1033776142517:web:78dacd3b3b75c9de8406fc"
+};
+/* ========== 👆👆 BAS ITNA HI BADALNA HAI 👆👆 ========== */
+
+const $ = id => document.getElementById(id);
+const demoGame = {name:"Demo Tap Game", icon:"👆", type:"html", online:true,
+  html:'<body style="display:grid;place-items:center;height:90vh;font-family:sans-serif"><button style="font-size:30px;padding:30px" onclick="this.textContent=\'Score: \'+(++window.n)">Tap me</button><script>n=0<\/script></body>'};
+
+let site = {serverOn:true, loginCode:"dkgames", loginPass:"dkplayer"};
+let games = {demo:demoGame}, links = {}, images = {};
+let current = "lobby", timer, pcgames = {};
+
+/* ---------- screens ---------- */
+function show(id){
+  current = id;
+  document.querySelectorAll(".screen").forEach(s => s.classList.toggle("on", s.id === id));
+  $("menu").classList.remove("on");
+  checkServer();
+}
+function checkServer(){
+  const down = site.serverOn === false && current !== "lobby";
+  $("off").classList.toggle("on", down);
+  if(down){ clearTimeout(timer); if(typeof stopGame === "function") stopGame(); }
+}
+
+/* ---------- lobby animation ---------- */
+const lines = [
+  "Welcome to DK COSTOM ROM", "",
+  "$ pkg update && pkg upgrade", "Reading package lists... Done",
+  "$ pkg install dk-core", "[####################] 100%",
+  "$ ./start_dk --boot", "[ OK ] Loading kernel modules",
+  "[ OK ] Mounting DK storage", "[ OK ] Starting game engine",
+  "[ OK ] DK server ready", "", "Press ENTER to continue..."
+];
+(async function boot(){
+  const t = $("term"), wait = ms => new Promise(r => setTimeout(r, ms));
+  const cur = document.createElement("span"); cur.className = "cursor";
+  t.appendChild(cur);
+  for(const line of lines){
+    const node = document.createTextNode("");
+    t.insertBefore(node, cur);
+    if(line.startsWith("$")){ for(const c of line){ node.data += c; await wait(28); } }
+    else node.data = line;
+    node.data += "\n";
+    t.scrollTop = t.scrollHeight;
+    await wait(170);
+  }
+  $("enterBtn").style.visibility = "visible";
+})();
+$("enterBtn").onclick = () => show("login");
+document.addEventListener("keydown", e => {
+  if(e.key === "Enter" && current === "lobby" && $("enterBtn").style.visibility === "visible"){ e.preventDefault(); show("login"); }
+});
+
+/* ---------- login ---------- */
+$("form").onsubmit = e => {
+  e.preventDefault();
+  if($("code").value.trim() === site.loginCode && $("pass").value === site.loginPass){
+    $("err").textContent = ""; $("form").reset(); show("home");
+  } else {
+    $("err").textContent = "Code ya password galat hai";
+    $("form").classList.remove("shake"); void $("form").offsetWidth; $("form").classList.add("shake");
+  }
+};
+
+/* ---------- render ---------- */
+const isImg = s => /^(data:image\/|https?:\/\/)/i.test(s || "");
+const isWeb = s => /^https?:\/\//i.test(s || "");
+function tile(cls, icon, name, el = "button"){
+  const b = document.createElement(el); b.className = cls;
+  const p = document.createElement("div"); p.className = "pic";
+  if(isImg(icon)){ const i = new Image(); i.src = icon; p.appendChild(i); }
+  else p.textContent = icon || "🎮";
+  b.append(p, document.createTextNode(name || ""));
+  return b;
+}
+function gallery(boxId, flag){
+  $(boxId).innerHTML = "";
+  Object.values(images).filter(x => x[flag] && isImg(x.src)).forEach(x => {
+    const i = new Image(); i.src = x.src; $(boxId).appendChild(i);
+  });
+}
+function render(){
+  const name = site.title || "DK COSTOM ROM";
+  document.title = name;
+  document.querySelectorAll(".appName").forEach(e => e.textContent = name);
+  document.documentElement.style.setProperty("--accent", site.accent && site.accent !== "#0067c0" ? site.accent : "#3dff7a");
+  document.querySelectorAll(".wall").forEach(e => e.style.backgroundImage = isImg(site.wallpaper) ? `url(${JSON.stringify(site.wallpaper)})` : "");
+
+  const icons = $("icons"); icons.innerHTML = "";
+  const row = (icon, title, sub, fn) => {
+    const r = tile("line", icon, "");
+    const t = document.createElement("span"); t.className = "txt"; t.textContent = title;
+    const s = document.createElement("small"); s.textContent = sub; t.appendChild(s);
+    r.append(t, document.createTextNode("›")); r.onclick = fn; icons.appendChild(r);
+  };
+  row("🎮", "DK Cloud Games", "Play cloud games", () => show("games"));
+  row("🕘", "History", "Pichhle khele hue games", () => { renderHist(); show("historyScreen"); });
+  row("📢", "Check Updates", "Telegram channel", () => openLink(site.updateUrl || "https://t.me/dklinksunloker"));
+  row("🔒", "Privacy Policy", "Hamari policy padho", () => openPrivacy());
+  row("🚩", "Report", "Problem ya suggestion bhejo", () => { fillGames(); renderReports(); show("reportScreen"); });
+  Object.values(links).forEach(l => {
+    if(isWeb(l.url)) row(l.icon || "🔗", l.title, "Link", () => openLink(l.url));
+  });
+
+  const list = $("list"); list.innerHTML = "";
+  const all = [...Object.values(games), ...Object.values(pcgames)].sort((a,b) => (b.createdAt||0) - (a.createdAt||0));
+  if(!all.length) list.textContent = "Abhi koi game upload nahi hua.";
+  all.forEach(g => {
+    const off = g.online === false;
+    const b = tile("game" + (off ? " off" : ""), g.icon, g.name + (g.type === "video" ? " • PC Video" : "") + (off ? " (Offline)" : ""));
+    b.onclick = () => off ? alert("Ye game abhi offline hai") : run(g);
+    list.appendChild(b);
+  });
+  gallery("homeImages", "showHome");
+  gallery("gameImages", "showGame");
+  $("hint").textContent = site.showPass ? "Code: " + site.loginCode + " | Password: " + site.loginPass : "";
+  checkServer();
+}
+
+/* ---------- buttons, clock ---------- */
+$("startBtn").onclick = () => $("menu").classList.toggle("on");
+$("desk").onclick = () => $("menu").classList.remove("on");
+document.querySelectorAll("[data-act]").forEach(b => b.onclick = () => {
+  const a = b.dataset.act;
+  if(a === "games") show("games");
+  if(a === "home") show("home");
+  if(a === "logout") show("login");
+});
+function clock(){
+  const d = new Date();
+  $("tray").innerHTML = d.toLocaleTimeString("en-IN",{hour:"2-digit",minute:"2-digit"}) + "<br>" + d.toLocaleDateString("en-IN");
+}
+clock(); setInterval(clock, 10000);
+render();
+
+
+/* ---------- matrix rain ---------- */
+(function(){
+  const c = $("rain"), x = c.getContext("2d"); let drops = [];
+  function size(){ c.width = innerWidth; c.height = innerHeight; drops = Array.from({length:Math.ceil(innerWidth/14)}, () => Math.random()*innerHeight/14); }
+  addEventListener("resize", size); size();
+  setInterval(() => {
+    if(current === "play") return;
+    x.fillStyle = "rgba(0,0,0,.08)"; x.fillRect(0,0,c.width,c.height);
+    x.fillStyle = "#1fbf55"; x.font = "14px monospace";
+    drops.forEach((y,i) => {
+      x.fillText("01DK#$%<>"[Math.random()*9|0], i*14, y*14);
+      drops[i] = y*14 > c.height && Math.random() > .97 ? 0 : y+1;
+    });
+  }, 60);
+})();
+
+
+/* ---------- history (isi phone me save) ---------- */
+let hist = [], playing = null;
+try{ hist = JSON.parse(localStorage.getItem("dkHistory")) || []; }catch(e){}
+function saveHist(){ try{ localStorage.setItem("dkHistory", JSON.stringify(hist)); }catch(e){} }
+const duration = s => (s >= 3600 ? Math.floor(s/3600) + "h " : "") + Math.floor(s%3600/60) + "m " + (s%60) + "s";
+function entry(text){ const d = document.createElement("div"); d.className = "entry"; d.textContent = text; return d; }
+function renderHist(){
+  $("histList").replaceChildren(...hist.map(h => entry("🎮 " + h.name + "\n📅 " + new Date(h.at).toLocaleString("en-IN") + "\n⏱ Khela: " + duration(h.secs))));
+  if(!hist.length) $("histList").replaceChildren(entry("Abhi tak koi game nahi khela."));
+}
+setInterval(() => {
+  if(playing && current === "play" && !document.hidden && site.serverOn !== false){ playing.secs++; saveHist(); }
+}, 1000);
+$("clearHist").onclick = () => { if(confirm("History delete karein?")){ hist = []; saveHist(); renderHist(); } };
+
+/* ---------- report ---------- */
+let rType = "Game not working", myReports = {}, db = null, online = false, lastSent = 0;
+["Game not working","Not opening","Crashing","Slow / Lag","Suggestion","Other"].forEach(t => {
+  const b = document.createElement("button"); b.textContent = t; if(t === rType) b.className = "sel";
+  b.onclick = () => { rType = t; [...$("chips").children].forEach(c => c.className = c === b ? "sel" : ""); };
+  $("chips").appendChild(b);
+});
+function fillGames(){
+  const keep = $("rGame").value;
+  $("rGame").replaceChildren(new Option("Game chuno (optional)", ""), ...[...Object.values(games), ...Object.values(pcgames)].map(g => new Option(g.name, g.name)));
+  $("rGame").value = keep;
+}
+function renderReports(){
+  const all = Object.values(myReports).sort((a,b) => b.createdAt - a.createdAt);
+  $("myReports").replaceChildren(...all.map(r => entry("[" + r.type + "] " + (r.game || "") + "\n" + r.text + "\n" + (r.reply ? "↳ ADMIN: " + r.reply : "⏳ Reply ka wait hai"))));
+}
+$("sendReport").onclick = async () => {
+  const text = $("rText").value.trim(), msg = t => $("rMsg").textContent = t;
+  if(!text) return msg("Pehle problem likho");
+  if(Date.now() - lastSent < 30000) return msg("30 second baad dobara bhejo");
+  const r = {type:rType, game:$("rGame").value, text, createdAt:Date.now()};
+  $("sendReport").disabled = true;
+  try{
+    if(db){
+      const user = firebase.auth().currentUser;
+      if(!user || !online) throw new Error("Internet / server connect nahi hai");
+      await db.ref("reports/" + user.uid).push(r);
+      msg("[ OK ] Report admin ko bhej di gayi");
+    } else {
+      myReports["p" + r.createdAt] = r; renderReports();
+      msg("Preview mode: config nahi hai, report admin tak nahi gayi");
+    }
+    lastSent = Date.now(); $("rText").value = "";
+  }catch(e){ msg("Send nahi hua: " + e.message); }
+  $("sendReport").disabled = false;
+};
+function openLink(url){
+  if(!isWeb(url)) return alert("Link abhi set nahi hai");
+  window.open(url, "_blank", "noopener");
+}
+
+/* ---------- Firebase live data ---------- */
+if(window.firebase && firebaseConfig.databaseURL.startsWith("https://")){
+  firebase.initializeApp(firebaseConfig);
+  db = firebase.database();
+  db.ref(".info/connected").on("value", s => online = s.val() === true);
+  firebase.auth().onAuthStateChanged(u => {
+    if(u) db.ref("reports/" + u.uid).on("value", s => { myReports = s.val() || {}; renderReports(); }, e => console.error(e.message));
+  });
+  firebase.auth().signInAnonymously().catch(e => console.error("Anonymous login enable karo:", e.message));
+  games = {};
+  const fail = e => console.error("Firebase rules check karo:", e.message);
+  db.ref("site").on("value", s => { site = Object.assign({serverOn:true, loginCode:"dkgames", loginPass:"dkplayer"}, s.val()); render(); }, fail);
+  db.ref("games").on("value", s => { games = s.val() || {}; render(); }, fail);
+  db.ref("links").on("value", s => { links = s.val() || {}; render(); }, fail);
+  db.ref("images").on("value", s => { images = s.val() || {}; render(); }, fail);
+}
+</script>
+<style>
+#play{background:#000}
+#frameBox{position:absolute;inset:0}
+#frameBox video{width:100%;height:100%;object-fit:contain;background:#000}
+#menuBtn{position:absolute;top:max(10px,env(safe-area-inset-top));right:10px;z-index:4;width:44px;height:44px;font-size:22px;background:rgba(0,0,0,.7);color:var(--accent);border:1px solid var(--accent);border-radius:8px}
+#hud{position:absolute;top:10px;left:10px;z-index:3;display:flex;gap:8px;pointer-events:none;font-size:13px;color:var(--accent)}
+#hud span{background:rgba(0,0,0,.7);padding:4px 8px;border-radius:5px}
+.pop{position:absolute;top:62px;right:10px;width:min(280px,88vw);max-height:calc(100% - 74px);overflow:auto;z-index:6;display:none;flex-direction:column;gap:7px;padding:12px;background:rgba(0,12,4,.95);color:var(--accent);border:1px solid var(--accent);border-radius:8px}
+.pop.on{display:flex}
+.pop button,.pop input[type=text],#msgIn,#padList button{background:#000;color:var(--accent);border:1px solid var(--accent);border-radius:5px;padding:9px;text-align:left;flex:none}
+#padList{display:flex;flex-direction:column;gap:5px;padding-left:12px}
+#padList[hidden]{display:none}
+#cap{width:100%;accent-color:#3dff7a}
+#msgs{height:220px;flex:none;overflow:auto;display:flex;flex-direction:column;gap:6px;font-size:13px}
+#msgs div{padding:7px 9px;border:1px solid #1d6b37;border-radius:6px;white-space:pre-wrap;overflow-wrap:anywhere}
+#msgs .me{align-self:flex-end;background:#0d3a1c}
+#toast{position:absolute;left:50%;bottom:14px;transform:translateX(-50%);z-index:7;background:#000;color:var(--accent);border:1px solid var(--accent);border-radius:6px;padding:8px 12px;font-size:12px;width:max-content;max-width:90%;display:none}
+#pad{position:absolute;inset:0;z-index:2;pointer-events:none}
+.grp{position:absolute;pointer-events:auto;touch-action:none;user-select:none;-webkit-user-select:none}
+.keys{display:grid;gap:6px;grid-template-columns:repeat(3,54px);grid-auto-rows:54px}
+.keys button,.stick{background:rgba(0,30,10,.55);color:var(--accent);border:2px solid var(--accent);border-radius:50%;font-weight:bold;touch-action:none}
+.keys button:active{background:var(--accent);color:#000}
+.stick{width:130px;height:130px;position:relative}
+.stick i{position:absolute;left:38px;top:38px;width:50px;height:50px;border-radius:50%;background:var(--accent);opacity:.8}
+.editing .grp{outline:2px dashed #fff}
+.editing .grp *{pointer-events:none}
+#saving{flex-direction:column;align-items:center;justify-content:center;background:#000;color:var(--accent);gap:20px;z-index:8}
+</style>
+<script>
+/* ---------- in-game features ---------- */
+let game = null, frame = null, shimData = {}, gameFps = null, shellFps = 0, clip = 0, pingTimer;
+const show_ = {fps:false, ping:false};
+function store(k, v){ try{ if(v === undefined) return JSON.parse(localStorage.getItem(k)); localStorage.setItem(k, JSON.stringify(v)); }catch(e){ return null; } }
+function toast(t){ const b = $("toast"); b.textContent = t; b.style.display = "block"; clearTimeout(b.t); b.t = setTimeout(() => b.style.display = "none", 3500); }
+const toGame = m => { if(frame && frame.contentWindow) frame.contentWindow.postMessage(Object.assign({dk:1}, m), "*"); };
+const isCode = () => game && game.type === "html";
+let cap = Math.min(60, Math.max(1, +store("dkCap") || 60));
+
+/* ye script sirf HTML-code wale games ke andar jaati hai */
+function bridge(saved, fpsCap){
+  const data = Object.assign(Object.create(null), saved);
+  const send = m => parent.postMessage(Object.assign({dk:1}, m), "*");
+  const changed = () => send({store:Object.assign({}, data)});
+  const ls = {
+    getItem:k => k in data ? data[k] : null,
+    setItem:(k,v) => { data[k] = String(v); changed(); },
+    removeItem:k => { delete data[k]; changed(); },
+    clear:() => { for(const k in data) delete data[k]; changed(); },
+    key:i => Object.keys(data)[i] || null,
+    get length(){ return Object.keys(data).length; }
+  };
+  try{ Object.defineProperty(window, "localStorage", {value:ls, configurable:true}); }catch(e){}
+  const raf = window.requestAnimationFrame.bind(window);
+  let queue = new Map(), id = 0, last = 0, count = 0, since = performance.now();
+  window.requestAnimationFrame = cb => { queue.set(++id, cb); return id; };
+  window.cancelAnimationFrame = i => queue.delete(i);
+  raf(function loop(t){
+    raf(loop);
+    const step = 1000 / fpsCap;
+    if(t - last >= step - 2){
+      last = t - last > step * 2 ? t : last + step;
+      count++;
+      const run = queue; queue = new Map();
+      run.forEach(cb => { try{ cb(t); }catch(e){ console.error(e); } });
+    }
+    if(t - since >= 1000){ send({fps:Math.round(count * 1000 / (t - since))}); count = 0; since = t; }
+  });
+  addEventListener("message", e => {
+    const m = e.data;
+    if(e.source !== parent || !m || !m.dk) return;
+    if(m.cap) fpsCap = m.cap;
+    if(m.key){
+      const ev = new KeyboardEvent(m.down ? "keydown" : "keyup", {key:m.key, code:m.code, bubbles:true, cancelable:true});
+      Object.defineProperty(ev, "keyCode", {get:() => m.num});
+      Object.defineProperty(ev, "which", {get:() => m.num});
+      (document.activeElement || document.body || document).dispatchEvent(ev);
+    }
+  });
+}
+function withBridge(html){
+  const json = JSON.stringify(shimData).replace(/</g, "\\u003c");
+  const tag = "<script>(" + bridge + ")(" + json + "," + cap + ")<\/script>";
+  const m = html.match(/<head[^>]*>/i) || html.match(/<!doctype[^>]*>/i);
+  return m ? html.slice(0, m.index + m[0].length) + tag + html.slice(m.index + m[0].length) : tag + html;
+}
+addEventListener("message", e => {
+  if(!frame || e.source !== frame.contentWindow || !e.data || !e.data.dk) return;
+  if(e.data.fps !== undefined) gameFps = e.data.fps;
+  if(e.data.store) shimData = e.data.store;
+});
+
+/* ---------- start / exit ---------- */
+function run(g){
+  game = g; frame = null; gameFps = null; clip = 0;
+  shimData = (store("dkSaves") || {})[g.name] || {};
+  $("loadName").textContent = g.name;
+  try{ document.documentElement.requestFullscreen().catch(() => {}); }catch(e){}
+  show("loading");
+  const f = $("fill"); f.classList.remove("go"); void f.offsetWidth; f.classList.add("go");
+  timer = setTimeout(() => {
+    if(g.type === "video") playClips(g);
+    else {
+      frame = document.createElement("iframe");
+      frame.allow = "fullscreen; autoplay; gamepad";
+      if(g.type === "url" && isWeb(g.url)){
+        frame.sandbox = "allow-scripts allow-same-origin allow-forms allow-popups allow-pointer-lock";
+        frame.src = g.url;
+      } else {
+        frame.sandbox = "allow-scripts allow-forms allow-pointer-lock allow-modals";
+        frame.srcdoc = withBridge(g.html || "<h2>Game code khali hai</h2>");
+      }
+      $("frameBox").replaceChildren(frame);
+    }
+    $("tabBtn").hidden = g.type !== "url";
+    show("play");
+    startPing();
+    playing = {name:g.name, at:Date.now(), secs:0};
+    hist.unshift(playing); hist = hist.slice(0,100); saveHist();
+  }, 3000);
+}
+function playClips(g){
+  const clips = (g.clips || []).filter(c => c && c.url);
+  if(!clips.length){ $("frameBox").textContent = "Koi video clip nahi hai"; return; }
+  const v = document.createElement("video"); v.playsInline = true; v.autoplay = true;
+  let busy = false;
+  const load = () => {
+    const c = clips[clip % clips.length]; busy = false;
+    v.src = c.url;
+    v.onloadedmetadata = () => { v.currentTime = c.start || 0; };
+    v.play().catch(() => toast("Video chalane ke liye screen par tap karo"));
+  };
+  const next = () => { if(busy) return; busy = true; clip++; load(); };
+  v.ontimeupdate = () => { const c = clips[clip % clips.length]; if(c.end > 0 && v.currentTime >= c.end) next(); };
+  v.onended = next;
+  v.onerror = () => toast("Ye video load nahi hua");
+  v.onclick = () => v.paused ? v.play() : v.pause();
+  $("frameBox").replaceChildren(v); load();
+}
+function stopGame(){
+  clearInterval(pingTimer); setPad(null);
+  $("frameBox").innerHTML = ""; frame = null; playing = null;
+  $("ctl").classList.remove("on"); $("chatBox").classList.remove("on");
+  if(document.fullscreenElement) document.exitFullscreen().catch(() => {});
+}
+
+/* ---------- FPS and ping ---------- */
+(function(){ let n = 0, t0 = performance.now(); requestAnimationFrame(function f(t){ n++; if(t - t0 >= 1000){ shellFps = Math.round(n*1000/(t-t0)); n = 0; t0 = t; } requestAnimationFrame(f); }); })();
+setInterval(() => {
+  if(current !== "play") return;
+  $("fpsBox").textContent = "FPS " + (isCode() && gameFps !== null ? gameFps : "~" + Math.min(shellFps, 60));
+}, 500);
+function startPing(){
+  clearInterval(pingTimer);
+  const target = game.type === "url" ? game.url : "https://www.gstatic.com/generate_204";
+  const test = async () => {
+    if(!show_.ping) return;
+    const t = performance.now();
+    try{ await fetch(target, {mode:"no-cors", cache:"no-store"}); $("pingBox").textContent = "PING " + Math.round(performance.now() - t) + " ms"; }
+    catch(e){ $("pingBox").textContent = "PING -- ms"; }
+  };
+  test(); pingTimer = setInterval(test, 3000);
+}
+
+/* ---------- on-screen controllers ---------- */
+const K = {up:["ArrowUp","ArrowUp",38], down:["ArrowDown","ArrowDown",40], left:["ArrowLeft","ArrowLeft",37], right:["ArrowRight","ArrowRight",39],
+  w:["w","KeyW",87], a:["a","KeyA",65], s:["s","KeyS",83], d:["d","KeyD",68], space:[" ","Space",32], enter:["Enter","Enter",13],
+  shift:["Shift","ShiftLeft",16], r:["r","KeyR",82], z:["z","KeyZ",90], x:["x","KeyX",88], c:["c","KeyC",67], v:["v","KeyV",86]};
+function press(name, down){ const k = K[name]; toGame({key:k[0], code:k[1], num:k[2], down}); }
+/* har key: [label, key, column, row] */
+const AB = [["A","space",2,1],["B","enter",1,2]];
+const PADS = {
+  "1. Joystick": [{stick:["up","down","left","right"]}, {keys:AB}],
+  "2. D-Pad": [{keys:[["▲","up",2,1],["◀","left",1,2],["▶","right",3,2],["▼","down",2,3]]}, {keys:AB}],
+  "3. Racing": [{keys:[["◀","left",1,1],["▶","right",2,1]]}, {keys:[["GAS","up",2,1],["BRK","down",1,2]]}],
+  "4. WASD": [{keys:[["W","w",2,1],["A","a",1,2],["S","s",2,2],["D","d",3,2]]}, {keys:[["JUMP","space",2,1],["RUN","shift",1,2]]}],
+  "5. Arcade": [{keys:[["◀","left",1,1],["▶","right",2,1]]}, {keys:[["Z","z",1,2],["X","x",2,1],["C","c",3,1],["V","v",3,2]]}],
+  "6. Shooter": [{stick:["w","s","a","d"]}, {keys:[["FIRE","space",2,1],["R","r",1,2],["RUN","shift",2,2]]}]
+};
+let padName = null, editing = false;
+function setPad(name){
+  Object.keys(K).forEach(k => padName && press(k, false));
+  padName = name; $("pad").innerHTML = ""; editing = false; $("pad").classList.remove("editing");
+  if(!name) return;
+  if(!isCode()) toast("Note: ye controller sirf HTML code wale games me kaam karta hai. URL/video game me nahi.");
+  const saved = store("dkPad" + name) || [];
+  PADS[name].forEach((def, i) => {
+    const g = document.createElement("div"); g.className = "grp";
+    if(def.stick) makeStick(g, def.stick);
+    else {
+      g.classList.add("keys");
+      const cols = Math.max(...def.keys.map(k => k[2]));
+      g.style.gridTemplateColumns = "repeat(" + cols + ",54px)";
+      def.keys.forEach(([label, key, col, row]) => {
+        const b = document.createElement("button"); b.textContent = label; b.style.gridArea = row + " / " + col;
+        b.onpointerdown = e => { e.preventDefault(); b.setPointerCapture(e.pointerId); press(key, true); };
+        b.onpointerup = b.onpointercancel = () => press(key, false);
+        g.appendChild(b);
+      });
+    }
+    $("pad").appendChild(g);
+    const W = $("pad").clientWidth, H = $("pad").clientHeight;
+    const pos = saved[i] || [i ? (W - g.offsetWidth - 14) / W : 14 / W, (H - g.offsetHeight - 50) / H];
+    g.style.left = Math.max(0, Math.min(pos[0]*W, W - g.offsetWidth)) + "px";
+    g.style.top = Math.max(0, Math.min(pos[1]*H, H - g.offsetHeight)) + "px";
+    drag(g, i);
+  });
+}
+function makeStick(g, dirs){
+  g.classList.add("stick"); const knob = document.createElement("i"); g.appendChild(knob);
+  const held = [false,false,false,false];
+  const apply = (x, y) => [y < -.4, y > .4, x < -.4, x > .4].forEach((on, i) => { if(on !== held[i]){ held[i] = on; press(dirs[i], on); } });
+  const move = e => {
+    const r = g.getBoundingClientRect();
+    let x = (e.clientX - r.left - r.width/2) / (r.width/2), y = (e.clientY - r.top - r.height/2) / (r.height/2);
+    const len = Math.hypot(x, y); if(len > 1){ x /= len; y /= len; }
+    knob.style.transform = "translate(" + x*40 + "px," + y*40 + "px)"; apply(x, y);
+  };
+  const end = () => { g.onpointermove = null; knob.style.transform = ""; apply(0, 0); };
+  g.addEventListener("pointerdown", e => { if(editing) return; g.setPointerCapture(e.pointerId); g.onpointermove = move; move(e); });
+  g.addEventListener("pointerup", end); g.addEventListener("pointercancel", end);
+}
+function drag(g, i){
+  g.addEventListener("pointerdown", e => {
+    if(!editing) return;
+    e.preventDefault(); g.setPointerCapture(e.pointerId);
+    const dx = e.clientX - g.offsetLeft, dy = e.clientY - g.offsetTop, W = $("pad").clientWidth, H = $("pad").clientHeight;
+    const move = m => { g.style.left = Math.max(0, Math.min(m.clientX - dx, W - g.offsetWidth)) + "px"; g.style.top = Math.max(0, Math.min(m.clientY - dy, H - g.offsetHeight)) + "px"; };
+    g.addEventListener("pointermove", move);
+    g.addEventListener("pointerup", () => {
+      g.removeEventListener("pointermove", move);
+      const s = store("dkPad" + padName) || []; s[i] = [g.offsetLeft/W, g.offsetTop/H]; store("dkPad" + padName, s);
+    }, {once:true});
+  });
+}
+[...Object.keys(PADS), "✋ Controller move karo", "🚫 Controller OFF"].forEach(n => {
+  const b = document.createElement("button"); b.textContent = n;
+  b.onclick = () => {
+    if(PADS[n]){ setPad(n); $("ctl").classList.remove("on"); }
+    else if(n.includes("OFF")) setPad(null);
+    else if(!padName) toast("Pehle koi controller chuno");
+    else {
+      editing = !editing; $("pad").classList.toggle("editing", editing); $("ctl").classList.remove("on");
+      toast(editing ? "Drag karke set karo. Lock karne ke liye ☰ me dobara yahi button dabao." : "Position save ho gayi");
+    }
+  };
+  $("padList").appendChild(b);
+});
+
+/* ---------- menu ---------- */
+$("menuBtn").onclick = () => { $("chatBox").classList.remove("on"); $("ctl").classList.toggle("on"); };
+$("cap").value = cap; $("capVal").textContent = cap;
+$("cap").oninput = () => {
+  cap = +$("cap").value; $("capVal").textContent = cap; store("dkCap", cap); toGame({cap});
+  if(!isCode()) toast("FPS lock sirf HTML code wale games par lagta hai");
+};
+document.querySelectorAll("[data-c]").forEach(b => b.onclick = () => {
+  const c = b.dataset.c;
+  if(c === "exit"){ stopGame(); show("games"); }
+  if(c === "pads") $("padList").hidden = !$("padList").hidden;
+  if(c === "close") $("ctl").classList.remove("on");
+  if(c === "tab") window.open(game.url, "_blank", "noopener");
+  if(c === "fps" || c === "ping"){
+    show_[c] = !show_[c]; $(c + "Box").hidden = !show_[c];
+    b.textContent = (c === "fps" ? "📊 FPS Show: " : "📶 Ping Show: ") + (show_[c] ? "ON" : "OFF");
+    if(c === "ping") startPing();
+  }
+  if(c === "chat"){ $("ctl").classList.remove("on"); $("chatBox").classList.add("on"); renderChat(); }
+  if(c === "save"){
+    const all = store("dkSaves") || {}; all[game.name] = shimData; store("dkSaves", all);
+    stopGame(); show("saving");
+    timer = setTimeout(() => show("home"), 4500);
+  }
+});
+
+/* ---------- admin chat ---------- */
+let msgs = {}, blocked = false, lastMsg = 0;
+function renderChat(){
+  const list = Object.values(msgs).sort((a,b) => a.at - b.at);
+  $("msgs").replaceChildren(...list.map(m => { const d = document.createElement("div"); d.className = m.from === "user" ? "me" : ""; d.textContent = (m.from === "user" ? "" : "ADMIN: ") + m.text; return d; }));
+  if(blocked){ const d = document.createElement("div"); d.textContent = "⛔ Admin ne aapki chat block kar di hai"; $("msgs").appendChild(d); }
+  $("msgIn").disabled = $("msgSend").disabled = blocked;
+  $("msgs").scrollTop = $("msgs").scrollHeight;
+}
+async function sendMsg(){
+  const text = $("msgIn").value.trim();
+  if(!text || blocked || Date.now() - lastMsg < 2000) return;
+  const m = {from:"user", text, at:Date.now()};
+  try{
+    if(db){
+      const u = firebase.auth().currentUser;
+      if(!u || !online) throw new Error("Server connect nahi hai");
+      await db.ref("chats/" + u.uid + "/msgs").push(m);
+    } else { msgs["m" + m.at] = m; toast("Preview mode: message admin tak nahi jayega"); }
+    lastMsg = m.at; $("msgIn").value = ""; renderChat();
+  }catch(e){ toast("Send nahi hua: " + e.message); }
+}
+$("msgSend").onclick = sendMsg;
+$("msgIn").onkeydown = e => { e.stopPropagation(); if(e.key === "Enter") sendMsg(); };
+$("chatClose").onclick = () => $("chatBox").classList.remove("on");
+
+/* ---------- privacy + PC games + chat data ---------- */
+$("privLink").onclick = () => openLink(site.privacyUrl);
+function openPrivacy(){
+  if(!site.privacyText) return openLink(site.privacyUrl);
+  $("privText").textContent = site.privacyText;
+  $("privLink").hidden = !isWeb(site.privacyUrl);
+  show("privacyScreen");
+}
+if(db){
+  db.ref("pcgames").on("value", s => { pcgames = s.val() || {}; render(); }, e => console.error(e.message));
+  firebase.auth().onAuthStateChanged(u => {
+    if(!u) return;
+    db.ref("chats/" + u.uid + "/msgs").on("value", s => { msgs = s.val() || {}; renderChat(); }, e => console.error(e.message));
+    db.ref("blocked/" + u.uid).on("value", s => { blocked = !!s.val(); renderChat(); }, e => console.error(e.message));
+  });
+}
+</script>
+</body>
+</html>
