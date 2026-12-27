@@ -617,20 +617,33 @@ function run(g){
 function playClips(g){
   const clips = (g.clips || []).filter(c => c && c.url);
   if(!clips.length){ $("frameBox").textContent = "Koi video clip nahi hai"; return; }
-  const v = document.createElement("video"); v.playsInline = true; v.autoplay = true;
+  const v = document.createElement("video"); v.playsInline = true; v.autoplay = true; v.preload = "auto";
+  v.setAttribute("playsinline", ""); v.setAttribute("webkit-playsinline", "");
+  v.poster = "data:image/gif;base64,R0lGODlhAQABAIAAAAAAAP///yH5BAEAAAAALAAAAAABAAEAAAIBRAA7";
+  const big = document.createElement("button"); big.textContent = "▶"; big.hidden = true;
+  big.style.cssText = "position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);width:84px;height:84px;border-radius:50%;font-size:34px;background:rgba(0,0,0,.7);color:var(--accent);border:2px solid var(--accent);z-index:1";
+  const fail = document.createElement("div"); fail.hidden = true;
+  fail.style.cssText = "position:absolute;left:8%;right:8%;top:35%;text-align:center;color:#ff6b6b;z-index:1;overflow-wrap:anywhere;font-size:13px";
   let busy = false;
-  const load = () => {
-    const c = clips[clip % clips.length]; busy = false;
-    v.src = c.url;
-    v.onloadedmetadata = () => { v.currentTime = c.start || 0; };
-    v.play().catch(e => { if(e.name === "NotAllowedError"){ v.muted = true; v.play().catch(() => {}); } });
-  };
+  /* pehle awaaz ke saath, block ho to mute karke, wo bhi block ho to bada ▶ button */
+  const start = () => v.play().catch(e => {
+    if(e.name !== "NotAllowedError") return;
+    v.muted = true; v.play().catch(() => { v.muted = false; big.hidden = false; });
+  });
+  const resume = () => { v.muted = false; v.play().then(() => big.hidden = true).catch(() => big.hidden = false); };
+  const load = () => { busy = false; fail.hidden = true; v.src = clips[clip % clips.length].url; start(); };
   const next = () => { if(busy) return; busy = true; clip++; load(); };
+  v.onloadedmetadata = () => { const c = clips[clip % clips.length]; if(c.start) v.currentTime = c.start; };
   v.ontimeupdate = () => { const c = clips[clip % clips.length]; if(c.end > 0 && v.currentTime >= c.end) next(); };
   v.onended = next;
-  v.onerror = () => toast("Ye video load nahi hua");
-  v.onclick = () => { if(v.muted){ v.muted = false; return; } if(v.paused) v.play().catch(() => {}); else v.pause(); };
-  $("frameBox").replaceChildren(v); load();
+  v.onplaying = () => { big.hidden = true; fail.hidden = true; };
+  v.onerror = () => {
+    fail.textContent = "Video load nahi hua (error " + (v.error ? v.error.code : "?") + "): " + clips[clip % clips.length].url;
+    fail.hidden = false;
+  };
+  big.onclick = resume;
+  v.onclick = () => { if(v.paused || v.muted) resume(); else v.pause(); };
+  $("frameBox").replaceChildren(v, big, fail); load();
 }
 function stopGame(){
   clearInterval(pingTimer); setPad(null);
